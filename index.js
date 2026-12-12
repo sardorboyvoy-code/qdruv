@@ -240,3 +240,74 @@ document.getElementById("q-tozalash").addEventListener("click", () => {
 // ================= ISHGA TUSHIRISH =================
 temaYangila();
 tavarlarniYukla();
+
+// ================= SERVICE WORKER + QO'LDA YANGILASH =================
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").then((reg) => {
+      setInterval(() => reg.update().catch(() => {}), 60 * 1000);
+
+      reg.addEventListener("updatefound", () => {
+        const yangiSW = reg.installing;
+        if (!yangiSW) return;
+        yangiSW.addEventListener("statechange", () => {
+          if (yangiSW.state === "installed" && navigator.serviceWorker.controller) {
+            toast("Yangi versiya mavjud, yangilanmoqda...", "info");
+            setTimeout(() => {
+              yangiSW.postMessage("SKIP_WAITING");
+              window.location.reload();
+            }, 2000);
+          }
+        });
+      });
+    }).catch(() => {});
+  });
+}
+
+function yangilashTugmasiniQosh() {
+  const btn = document.createElement("button");
+  btn.className = "yangilash-tugma";
+  btn.innerHTML = "🔄";
+  btn.title = "Yangilash";
+  btn.addEventListener("click", async () => {
+    if (!confirm("Ilova yangilanadi va kesh tozalanadi. Davom etilsinmi?")) return;
+    btn.innerHTML = "⏳";
+    btn.disabled = true;
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+      localStorage.removeItem("versiya");
+      window.location.reload(true);
+    } catch (e) {
+      toast("Xato: " + e.message, "error");
+      btn.innerHTML = "🔄";
+      btn.disabled = false;
+    }
+  });
+  document.body.appendChild(btn);
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .yangilash-tugma {
+      position: fixed; bottom: 20px; right: 16px;
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #141a24; border: 1px solid #1f2937;
+      color: #00e5ff; font-size: 20px; cursor: pointer;
+      z-index: 999; display: flex; align-items: center;
+      justify-content: center; box-shadow: 0 4px 16px rgba(0,0,0,.3);
+      transition: .2s;
+    }
+    .yangilash-tugma:hover { border-color: #00e5ff; box-shadow: 0 0 16px rgba(0,229,255,.4); }
+    .yangilash-tugma:active { transform: scale(.92); }
+    .yangilash-tugma:disabled { opacity: .5; cursor: not-allowed; }
+  `;
+  document.head.appendChild(style);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", yangilashTugmasiniQosh);
+} else {
+  yangilashTugmasiniQosh();
+}
